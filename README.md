@@ -176,7 +176,7 @@ As senhas dos usuários são criptografadas antes de serem persistidas, utilizan
 ### Passos
 
 1. Clone o repositório.
-2. Passos 3, 4 e 5 são feitos com user-secrets, te vira pra fazer issae
+2. Passos 3, 4 e 5 são feitos com user-secrets.
 3. Configure a connection string do MySQL em `appsettings.json` (chave `ConnectionStrings:USER_MANAGER`).
 4. Configure as chaves de JWT em `appsettings.json`:
    ```json
@@ -184,14 +184,14 @@ As senhas dos usuários são criptografadas antes de serem persistidas, utilizan
      "Key": "sua-chave-secreta",
      "Login": "usuario-de-teste",
      "Password": "senha-de-teste",
-     "HoursToExpire": "bota algum número aqui né fi"
+     "HoursToExpire": "bota algum número aqui"
    }
    ```
 5. Configure a chave de criptografia em `appsettings.json` (`Cryptography`).
 6. Execute as migrations do Entity Framework Core (se aplicável) para criar o banco de dados.
 7. Rode a aplicação:
    ```bash
-   cd .\Manager.API (no driver que tu tiver colocado essa desgraça)
+   cd .\Manager.API (no driver que estiver colocado o arquivo)
    dotnet clean
    dotnet build
    dotnet run --project Manager.API

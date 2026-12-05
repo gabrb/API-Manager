@@ -1,0 +1,198 @@
+# Manager API
+
+A RESTful API for user management (CRUD), built with **C# / .NET (ASP.NET Core)** following the principles of **Clean Architecture** and **Domain-Driven Design (DDD)**. The project features **JWT** authentication, **MySQL** persistence through **Entity Framework Core**, domain validation with **FluentValidation**, object mapping with **AutoMapper**, and password encryption.
+
+## About the project
+
+The application exposes endpoints for authentication and for user CRUD operations (create, update, remove, get by id, get by email, search by name, list all). All user routes are protected by JWT authentication. The login route is the exception, as it generates the access token.
+
+## Architecture
+
+The project is split into multiple projects (assemblies), each representing a layer of the layered / Clean Architecture:
+
+```
+Manager.API        -> Presentation layer (Controllers, ViewModels, JWT authentication, Swagger)
+Manager.Services    -> Application layer (Services, DTOs, service Interfaces)
+Manager.Domain      -> Domain layer (Entities, Validators, business rules)
+Manager.Infra       -> Infrastructure layer (DbContext, Mappings, Repositories)
+Manager.Core        -> Shared elements (domain Exceptions)
+```
+
+### Request flow
+
+```
+Controller (API) -> ViewModel -> DTO -> Service -> Entity (Domain) -> Repository (Infra) -> Database
+```
+
+- The **Controller** receives the HTTP request and converts it into a `ViewModel`.
+- The `ViewModel` is mapped (via AutoMapper) to a `DTO`.
+- The `Service` applies the business rules, converts the `DTO` into an `Entity`, and delegates persistence to the `Repository`.
+- The `Entity` validates itself using `FluentValidation` (`UserValidator`), throwing a `DomainException` when the data is invalid.
+- The `Repository` performs the database operations via `Entity Framework Core`.
+- The result travels back along the reverse path to the `Controller`, which returns a standardized response (`ResultViewModel`).
+
+## Technologies used
+
+| Category | Technology | Version |
+|---|---|---|
+| Language / SDK | C# / .NET | **net9.0** |
+| Object mapping | AutoMapper | **16.2.0** |
+| Encryption | EscNet | **9.0.0** |
+| Authentication | Microsoft.AspNetCore.Authentication.JwtBearer | **9.0.9** |
+| API documentation | Swashbuckle.AspNetCore (Swagger/OpenAPI) | **10.2.3** |
+| ORM | Microsoft.EntityFrameworkCore | **9.0.0** |
+| ORM (design-time) | Microsoft.EntityFrameworkCore.Design | **9.0.0** |
+| ORM (tooling/migrations) | Microsoft.EntityFrameworkCore.Tools | **9.0.0** |
+| Database provider | Pomelo.EntityFrameworkCore.MySql | **9.0.0** |
+| Domain validation | FluentValidation | **12.1.1** |
+| Input validation (API) | Data Annotations | built into .NET 9 |
+| Database | MySQL | **(depends on the instance used, but I used 9.7.1)** |
+
+
+## Folder structure (by project)
+
+**Manager.API**
+```
+Controllers/     -> AuthController, UserController
+Token/           -> ITokenGenerator, TokenGenerator (JWT generation)
+Utillities/      -> Responses (standardized error responses)
+ViewModels/      -> CreateUserViewModel, UpdateUserViewModel, LoginViewModel, ResultViewModel
+Program.cs       -> DI, JWT, AutoMapper, Swagger, and HTTP pipeline configuration
+```
+
+**Manager.Services**
+```
+DTO/             -> UserDTO
+Interfaces/      -> IUserService
+Services/        -> UserService
+```
+
+**Manager.Domain**
+```
+Entities/        -> Base, User
+Validators/       -> UserValidator
+```
+
+**Manager.Infra**
+```
+Context/         -> ManagerContext (DbContext)
+Mappings/        -> UserMap (EF Core Fluent API)
+Interfaces/      -> IBaseRepository, IUserRepository
+Repositories/    -> BaseRepository, UserRepository
+```
+
+**Manager.Core**
+```
+Exceptions/      -> DomainException
+```
+
+## Authentication
+
+Authentication is handled with **JWT**. The login endpoint validates the credentials configured in `appsettings` (`Jwt:Login` and `Jwt:Password`) and, on success, returns a token signed with `HmacSha256`, valid for a configurable period (`Jwt:HoursToExpire`).
+
+All other user routes require the header:
+```
+Authorization: Bearer <token>
+```
+
+## Endpoints
+
+### Auth
+| Method | Route | Description |
+|---|---|---|
+| POST | `/api/v1/auth/login` | Authenticates and returns a JWT token |
+
+### Users (authentication required)
+| Method | Route | Description |
+|---|---|---|
+| POST | `/api/v1/users/create` | Creates a new user |
+| PUT | `/api/v1/users/update` | Updates an existing user |
+| DELETE | `/api/v1/users/remove/{id}` | Removes a user by id |
+| GET | `/api/v1/users/{id}` | Gets a user by id |
+| GET | `/api/v1/users/get-all` | Lists all users |
+| GET | `/api/v1/users/get-by-email?email=` | Gets a user by exact email |
+| GET | `/api/v1/users/search-by-name?name=` | Searches for users whose name contains the given term |
+| GET | `/api/v1/users/search-by-email?email=` | Searches for users whose email contains the given term |
+
+## Response format
+
+All API responses follow this format:
+
+```json
+{
+  "message": "User created successfully!",
+  "success": true,
+  "data": { }
+}
+```
+
+For domain validation errors, `data` contains the list of errors found.
+
+## Validation
+
+- **ViewModels** (API layer): validated via Data Annotations (`Required`, `MinLength`, `MaxLength`, `RegularExpression`, `Range`).
+- **Entities** (Domain layer): self-validation via **FluentValidation** (`UserValidator`), triggered on every change to the entity's state (creation, `ChangeName`, `ChangeEmail`, `ChangePassword`). Failures throw a `DomainException`.
+
+## Data security
+
+User passwords are encrypted before being persisted, using the **Rijndael** algorithm (`EscNet.Cryptography` library). The `Password` field of `UserDTO` is marked with `[JsonIgnore]` so it is never exposed in API responses.
+
+## Packages per project (`.csproj`)
+
+**Manager.API** — `net9.0`
+- AutoMapper `16.2.0`
+- EscNet `9.0.0`
+- Microsoft.AspNetCore.Authentication.JwtBearer `9.0.9`
+- Swashbuckle.AspNetCore `10.2.3`
+
+**Manager.Services** — `net9.0`
+- AutoMapper `16.2.0`
+- EscNet `9.0.0`
+
+**Manager.Infra** — `net9.0`
+- Microsoft.EntityFrameworkCore `9.0.0`
+- Microsoft.EntityFrameworkCore.Design `9.0.0`
+- Microsoft.EntityFrameworkCore.Tools `9.0.0`
+- Pomelo.EntityFrameworkCore.MySql `9.0.0`
+
+**Manager.Core** — `net9.0`
+- No NuGet packages (only shared classes, such as `DomainException`)
+
+**Manager.Domain** — `FluentValidation`
+
+## Database
+
+- **DBMS:** MySQL
+- **Database:** `UserManagerAPI`
+- **Mapping:** EF Core Fluent API (`UserMap`), with custom columns (`name`, `email`, `password`) and an auto-increment primary key (`UseMySqlIdentityColumn`)
+- **Repository pattern:** generic Repository (`IBaseRepository<T>` / `BaseRepository<T>`) with reusable CRUD, specialized by `IUserRepository` / `UserRepository` for specific queries (by email, by name)
+
+## How to run the project
+
+### Prerequisites
+- .NET SDK installed
+- MySQL running locally (or accessible via connection string)
+
+### Steps
+
+1. Clone the repository.
+2. Steps 3, 4, and 5 are done using user-secrets.
+3. Configure the MySQL connection string in `appsettings.json` (key `ConnectionStrings:USER_MANAGER`).
+4. Configure the JWT keys in `appsettings.json`:
+   ```json
+   "Jwt": {
+     "Key": "your-secret-key",
+     "Login": "test-user",
+     "Password": "test-password",
+     "HoursToExpire": "put a number here"
+   }
+   ```
+5. Configure the encryption key in `appsettings.json` (`Cryptography`).
+6. Run the Entity Framework Core migrations (if applicable) to create the database.
+7. Run the application:
+   ```bash
+   cd .\Manager.API (on whichever drive you placed the files)
+   dotnet clean
+   dotnet build
+   dotnet run --project Manager.API
+   ```
